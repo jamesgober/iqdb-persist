@@ -59,7 +59,12 @@ impl Storage for StdFsStorage {
     }
 
     fn write_atomic(&self, target: &Path, payload: &[u8], policy: FsyncPolicy) -> Result<()> {
-        let target_dir = target.parent().unwrap_or_else(|| Path::new("."));
+        // A bare file name has the *empty* path as its parent, which cannot
+        // be opened for the directory fsync; it means the current directory.
+        let target_dir = match target.parent() {
+            Some(dir) if !dir.as_os_str().is_empty() => dir,
+            _ => Path::new("."),
+        };
         let file_name = target.file_name().ok_or_else(|| PersistError::Io {
             path: target.to_path_buf(),
             source: std::io::Error::new(
