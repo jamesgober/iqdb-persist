@@ -30,6 +30,8 @@ Planned as 1.0.1. No API or on-disk format changes.
   made `save`, `checkpoint`, and WAL-mode `open_with` return a `NotFound`
   error after the file had been written, because the directory `fsync` tried
   to open an empty path. It now syncs the current directory.
+- A log whose tail reads back as zeros after a crash failed every load with
+  `InvalidPayload`. Replay now treats an empty frame as a torn tail.
 
 ### Security
 
