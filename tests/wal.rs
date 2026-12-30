@@ -426,6 +426,38 @@ fn torn_tail_is_cut_from_the_file_on_load() {
 }
 
 #[test]
+fn zero_filled_tail_is_torn_and_later_writes_survive() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("idx.iqdb");
+    let wp = wal_path(&path);
+
+    let last_frame;
+    {
+        let index = StoreIndex::new(2, DistanceMetric::Euclidean, ()).unwrap();
+        let mut db = PersistedIndex::open_with(index, wal_cfg(&path)).unwrap();
+        db.insert(VectorId::from(1u64), vec(&[1.0, 0.0]), None)
+            .unwrap();
+        last_frame = usize::try_from(std::fs::metadata(&wp).unwrap().len()).unwrap();
+        db.insert(VectorId::from(2u64), vec(&[2.0, 0.0]), None)
+            .unwrap();
+    }
+    // A crash can persist the new file length but not the data, so the last
+    // frame reads back as zeros.
+    let mut bytes = std::fs::read(&wp).unwrap();
+    bytes[last_frame..].fill(0);
+    std::fs::write(&wp, &bytes).unwrap();
+
+    {
+        let mut db: PersistedIndex<StoreIndex> = PersistedIndex::load(wal_cfg(&path)).unwrap();
+        assert_eq!(sorted_ids(&db), vec![1]);
+        db.insert(VectorId::from(3u64), vec(&[3.0, 0.0]), None)
+            .unwrap();
+    }
+    let db: PersistedIndex<StoreIndex> = PersistedIndex::load(wal_cfg(&path)).unwrap();
+    assert_eq!(sorted_ids(&db), vec![1, 3]);
+}
+
+#[test]
 fn torn_header_is_rewritten_and_later_writes_survive() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("idx.iqdb");

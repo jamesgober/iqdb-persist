@@ -443,8 +443,8 @@ pub(crate) fn parse_records(bytes: &[u8]) -> Result<Vec<WalRecord>> {
 /// return them with the byte length of the intact prefix (the header plus
 /// every good frame).
 ///
-/// A torn tail (a final frame that is truncated or fails its CRC32) is
-/// dropped: it was never durably committed. The returned length points at
+/// A torn tail (a final frame that is truncated, zero-filled, or fails its
+/// CRC32) is dropped: it was never durably committed. The returned length points at
 /// its first byte so the caller can cut it off. A missing or half-written
 /// header yields no records and a length of `0`.
 ///
@@ -484,6 +484,12 @@ pub(crate) fn parse_log(bytes: &[u8]) -> Result<(Vec<WalRecord>, usize)> {
             bytes[pos + 6],
             bytes[pos + 7],
         ]);
+        if len == 0 {
+            // No record is empty (each starts with an op byte), but a crash
+            // can leave the tail zero-filled, and the CRC32 of nothing is 0,
+            // so the checksum below would accept it.
+            break;
+        }
         if len > MAX_RECORD_LEN {
             break; // corrupt length on the final frame: treat as torn
         }

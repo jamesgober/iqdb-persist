@@ -26,6 +26,12 @@ Planned as 1.0.1. No API or on-disk format changes.
   a WAL-mode `save()`, or a crash between a checkpoint's snapshot rename and
   its log reset. Replay now skips an insert the index already holds and a
   delete of an id it no longer holds, which reaches the same final state.
+- On Linux and macOS, a snapshot path with no directory part (`"idx.iqdb"`)
+  made `save`, `checkpoint`, and WAL-mode `open_with` return a `NotFound`
+  error after the file had been written, because the directory `fsync` tried
+  to open an empty path. It now syncs the current directory.
+- A log whose tail reads back as zeros after a crash failed every load with
+  `InvalidPayload`. Replay now treats an empty frame as a torn tail.
 
 ### Security
 

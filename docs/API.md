@@ -804,8 +804,8 @@ and truncates the log. [`load`](#persistedindex--construction) reconstructs
 the snapshot, then replays every committed frame onto it.
 
 **Crash safety.** Each frame carries its own length and CRC32. A crash
-mid-append leaves a **torn tail** — a truncated or mis-checksummed final
-frame — which replay detects and discards: that mutation was never
+mid-append leaves a **torn tail** — a truncated, zero-filled, or mis-checksummed
+final frame — which replay detects and discards: that mutation was never
 acknowledged, so dropping it is correct. A frame that fails its CRC32 but
 sits before intact frames stops replay there. `load` then cuts the log back
 to the end of the last intact frame and `fsync`s it before appending, so
